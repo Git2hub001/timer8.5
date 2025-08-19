@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Work Shift Timer — Desktop</title>
+<style>
+  :root{
+    --light-bg:#f6f8fb;
+    --light-card: rgba(255,255,255,0.92);
+    --light-accent:#0d6efd;
+    --light-text:#0b1220;
+
+    --dark-bg:#071226;
+    --dark-card: rgba(8,12,20,0.85);
+    --dark-accent:#26c6da;
+    --dark-text:#eaf6ff;
+
+    --card-radius:18px;
+    --ring-radius:104;
+  }
+
+  /* Desktop only overlay for small screens */
+  .mobile-overlay{
+    display:none;
+    position:fixed;inset:0;background:#0b1220; color:#fff; z-index:9999;
+    align-items:center;justify-content:center;text-align:center;padding:24px;
+  }
+  @media(max-width:900px){
+    .app { display:none; }
+    .mobile-overlay{ display:flex; }
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    background:var(--dark-bg);
+    font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    color:var(--dark-text);
+  }
+
+  /* Light / dark root classes */
+  body.light{ background:var(--light-bg); color:var(--light-text); }
+  body.light .card{ background:var(--light-card); color:var(--light-text); box-shadow: 0 10px 34px rgba(15,23,42,0.06); }
+  body.light .exit-card{ border-color: rgba(13,110,253,0.14); box-shadow: 0 8px 30px rgba(13,110,253,0.06); }
+  body.light .btn-primary{ background: linear-gradient(90deg,var(--light-accent),#06b6d4); color:#fff; }
+
+  body.dark{ background:var(--dark-bg); color:var(--dark-text); }
+  body.dark .card{ background:var(--dark-card); color:var(--dark-text); box-shadow: 0 14px 40px rgba(0,0,0,0.6); }
+  body.dark .exit-card{ border-color: rgba(38,198,218,0.12); box-shadow: 0 8px 30px rgba(38,198,218,0.06); }
+  body.dark .btn-primary{ background: linear-gradient(90deg,var(--dark-accent),#06b6d4); color:#00131a; }
+
+  /* card layout (desktop-focused) */
+  .wrap {
+    height:100vh;
+    padding: 40px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .card{
+    width:820px;
+    max-width:82vw;
+    border-radius:var(--card-radius);
+    padding:22px 28px;
+    position:relative;
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:18px;
+    align-items:start;
+  }
+
+  /* HEADER inside card with toggles inside widget */
+  .header {
+    grid-column:1/3;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding-bottom:6px;
+  }
+  .left-controls {
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .title {
+    text-align:center;
+    font-weight:700;
+    font-size:20px;
+  }
+
+  /* Restriction switch - slide */
+  .switch {
+    width:48px; height:26px; border-radius:999px; background:#cfd8e3; position:relative; cursor:pointer;
+    display:inline-block;
+  }
+  .switch .knob { position:absolute; width:18px; height:18px; left:4px; top:4px; background:#fff; border-radius:50%; transition: transform .22s cubic-bezier(.2,.9,.2,1); box-shadow:0 4px 10px rgba(2,6,23,0.12); }
+  .switch.on { background: linear-gradient(90deg,#3b82f6,#06b6d4); }
+  .switch.on .knob { transform: translateX(22px); box-shadow:0 6px 18px rgba(59,130,246,0.16); }
+  .switch.disabled { opacity:.45; pointer-events:none; }
+
+  .switch-label { font-size:13px; font-weight:700; color:rgba(2,6,23,0.65); }
+  body.dark .switch-label{ color: rgba(255,255,255,0.78); }
+
+  /* Dark mode icon button */
+  .dark-btn {
+    border:0; background:transparent; cursor:pointer; font-size:20px; padding:6px; border-radius:8px;
+    color: inherit;
+  }
+
+  /* LEFT column - inputs & small info */
+  .left {
+    padding:8px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .entry-row { display:flex; gap:12px; align-items:center; }
+  input[type="time"]{
+    width:220px;
+    height:44px;
+    padding:10px 12px;
+    border-radius:12px;
+    border:1px solid rgba(0,0,0,0.06);
+    background:#fff; color:#000;  /* always visible even in dark mode */
+    font-size:15px;
+  }
+  body.dark input[type="time"]{ background:#fff; color:#000; border:1px solid rgba(255,255,255,0.06); }
+
+  .btns { display:flex; gap:12px; }
+  .btn-primary{
+    height:44px; padding:0 18px; border-radius:12px; cursor:pointer; border:0; font-weight:800; font-size:15px;
+  }
+  .btn-reset { background:transparent; border:1px solid rgba(0,0,0,0.08); color:inherit; border-radius:12px; height:44px; padding:0 14px; cursor:pointer; }
+
+  .error { color:#ff6b6b; font-size:13px; display:none; margin-left:2px; }
+
+  .small-note { font-size:13px; color:rgba(2,6,23,0.55); }
+  body.dark .small-note{ color: rgba(255,255,255,0.78); }
+
+  /* RIGHT column - big ring and exit info */
+  .right {
+    padding:10px 8px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:14px;
+  }
+
+  .circle-wrap{
+    width:420px; height:420px; display:flex; align-items:center; justify-content:center; position:relative;
+    max-width:420px;
+  }
+  svg{ width:420px; height:420px; transform:rotate(-90deg); overflow:visible; }
+  .bg-ring { fill:none; stroke: rgba(0,0,0,0.06); stroke-width:16; }
+  .progress-ring { fill:none; stroke-width:16; stroke-linecap:round; stroke-dasharray: 653; stroke-dashoffset:653; transition: stroke .12s linear, stroke-dashoffset .06s linear; }
+
+  .timer-center {
+    position:absolute; text-align:center; font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:26px; font-weight:800; letter-spacing:1px; color:#ff4d4d;
+  }
+  body.dark .timer-center{ color:#fff; }
+
+  /* Exit card (prominent) with one-time appear animation */
+  .exit-card{
+    width:88%;
+    padding:16px 18px; border-radius:14px; text-align:center; font-weight:800; font-size:22px;
+    border:2px solid transparent; opacity:0; transform:scale(.94);
+  }
+  .exit-card.show{ animation: exitIn .36s ease forwards; }
+  @keyframes exitIn{ to{ opacity:1; transform:scale(1); } }
+
+  body.light .exit-card{ background: rgba(240,248,255,0.95); border-color: rgba(13,110,253,0.12); color: #05204a; }
+  body.dark .exit-card{ background: rgba(6,10,18,0.7); border-color: rgba(38,198,218,0.12); color: var(--dark-accent); }
+
+  /* IST bottom center inside card */
+  .ist-line {
+    grid-column:1/3;
+    text-align:center;
+    margin-top:6px;
+    font-weight:700;
+    font-size:14px;
+    padding-top:8px;
+    color:rgba(2,6,23,0.6);
+  }
+  body.dark .ist-line{ color: rgba(255,255,255,0.78); }
+
+  /* shift over message */
+  .shift-over {
+    margin-top:8px;
+    font-size:18px;
+    font-weight:900;
+    color:#ff3b30;
+    display:none;
+  }
+
+  /* accessibility + focus styles */
+  .switch[tabindex] { outline:none; }
+  .switch:focus-visible { box-shadow:0 0 0 4px rgba(59,130,246,0.12); border-radius:999px; }
+
+  /* responsiveness for desktop but not mobile */
+  @media(max-width:1100px){
+    .card{ grid-template-columns: 1fr; gap:14px; width:92vw; max-width:720px; }
+    .circle-wrap, svg{ width:320px; height:320px; }
+    .right{ align-items:center; }
+  }
+</style>
+</head>
+<body class="dark">
+  <!-- Mobile overlay for small screens -->
+  <div class="mobile-overlay">
+    <div>
+      <h2>Desktop only</h2>
+      <p style="opacity:.9">This timer is optimized for desktop. Please open on a desktop or wide-screen device.</p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="card app">
+
+      <!-- header inside widget (restriction left, title center, dark icon right) -->
+      <div class="header">
+        <div class="left-controls" style="align-items:center;">
+          <div class="switch-label">Restrict</div>
+          <div id="restrictSwitch" class="switch on" role="switch" aria-checked="true" tabindex="0">
+            <div class="knob"></div>
+          </div>
+        </div>
+
+        <div class="title">Work Shift Timer</div>
+
+        <div class="right-controls">
+          <button id="darkToggle" class="dark-btn" title="Toggle dark mode">🌙</button>
+        </div>
+      </div>
+
+      <!-- left column -->
+      <div class="left">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <label style="font-weight:700;">Entry time</label>
+            <input id="entryInput" type="time" step="60" value="09:30" />
+          </div>
+          <div class="error" id="errorMsg">Please provide entry time</div>
+        </div>
+
+        <div class="btns">
+          <button id="startBtn" class="btn-primary">Start</button>
+          <button id="resetBtn" class="btn-reset">Reset</button>
+        </div>
+
+        <div class="small-note">Entry is required. When restriction is ON, allowed entry: 9:30–10:30 AM.</div>
+      </div>
+
+      <!-- right column -->
+      <div class="right">
+        <div class="circle-wrap">
+          <svg viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ff3b30"></stop>
+                <stop offset="50%" stop-color="#ffb020"></stop>
+                <stop offset="100%" stop-color="#34c759"></stop>
+              </linearGradient>
+            </defs>
+
+            <circle class="bg-ring" cx="120" cy="120" r="104"></circle>
+            <circle id="progressRing" class="progress-ring" cx="120" cy="120" r="104" stroke="url(#grad)"></circle>
+          </svg>
+
+          <div class="timer-center" id="timerCenter">00:00:00:00</div>
+        </div>
+
+        <div id="exitCard" class="exit-card" aria-live="polite">Exit: --:--</div>
+        <div id="shiftOver" class="shift-over">Shift Over!</div>
+      </div>
+
+      <!-- IST bottom center -->
+      <div class="ist-line" id="istLine">IST: --:--:-- • DD-MMM-YYYY</div>
+    </div>
+  </div>
+
+  <!-- sounds -->
+  <audio id="sndStart" preload="auto"><source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg"></audio>
+  <audio id="sndEnd" preload="auto"><source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" type="audio/ogg"></audio>
+
+<script>
+(() => {
+  const SHIFT_MS = 8.5 * 60 * 60 * 1000;
+  const R = 104;
+  const CIRC = 2 * Math.PI * R;
+
+  // elements
+  const body = document.body;
+  const entryInput = document.getElementById('entryInput');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const restrictSwitch = document.getElementById('restrictSwitch');
+  const darkToggle = document.getElementById('darkToggle');
+  const errorMsg = document.getElementById('errorMsg');
+  const timerCenter = document.getElementById('timerCenter');
+  const progressRing = document.getElementById('progressRing');
+  const exitCard = document.getElementById('exitCard');
+  const shiftOver = document.getElementById('shiftOver');
+  const istLine = document.getElementById('istLine');
+  const sndStart = document.getElementById('sndStart');
+  const sndEnd = document.getElementById('sndEnd');
+
+  // init
+  progressRing.style.strokeDasharray = CIRC;
+  progressRing.style.strokeDashoffset = CIRC;
+  exitCard.classList.remove('show');
+
+  let running = false;
+  let entryDate = null;
+  let exitDate = null;
+  let raf = null;
+  let playedEndSound = false;
+
+  // IST updater
+  function updateIST(){
+    const now = new Date();
+    const s = now.toLocaleString('en-IN', { timeZone:'Asia/Kolkata', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:true, day:'2-digit', month:'short', year:'numeric' });
+    istLine.textContent = `IST: ${s}`;
+  }
+  setInterval(updateIST, 1000);
+  updateIST();
+
+  // restrict switch helpers
+  function setRestrict(on){
+    restrictSwitch.classList.toggle('on', !!on);
+    restrictSwitch.classList.toggle('off', !on);
+    restrictSwitch.setAttribute('aria-checked', !!on);
+  }
+  setRestrict(true);
+
+  restrictSwitch.addEventListener('click', ()=> {
+    if(running) return; // locked while running
+    setRestrict(!restrictSwitch.classList.contains('on'));
+  });
+  restrictSwitch.addEventListener('keydown', (e)=> {
+    if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); restrictSwitch.click(); }
+  });
+
+  // dark toggle
+  function setDark(on){
+    body.classList.toggle('dark', !!on);
+    body.classList.toggle('light', !on);
+    darkToggle.textContent = on ? '☀️' : '🌙';
+    localStorage.setItem('wt-dark',''+(on?1:0));
+  }
+  darkToggle.addEventListener('click', ()=> setDark(!body.classList.contains('dark')));
+  setDark(localStorage.getItem('wt-dark') === '1');
+
+  // color interpolation for ring
+  function lerp(a,b,t){ return Math.round(a + (b-a)*t); }
+  function colorFor(p){
+    p = Math.max(0, Math.min(1, p));
+    const Rcol=[255,59,48], Y=[255,176,32], G=[52,199,89];
+    let r,g,b;
+    if(p <= 0.5){
+      const t = p/0.5; r = lerp(Rcol[0],Y[0],t); g = lerp(Rcol[1],Y[1],t); b = lerp(Rcol[2],Y[2],t);
+    } else {
+      const t = (p-0.5)/0.5; r = lerp(Y[0],G[0],t); g = lerp(Y[1],G[1],t); b = lerp(Y[2],G[2],t);
+    }
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function fmtRemaining(ms){
+    if(ms < 0) ms = 0;
+    const hrs = Math.floor(ms / 3600000);
+    const mins = Math.floor((ms % 3600000) / 60000);
+    const secs = Math.floor((ms % 60000) / 1000);
+    const ms2 = Math.floor((ms % 1000) / 10); // two-digit
+    return `${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}:${String(ms2).padStart(2,'0')}`;
+  }
+
+  function playAudio(el){
+    try{ el.currentTime = 0; el.play().catch(()=>{}); }catch(e){}
+  }
+
+  // Start
+  function startShift(){
+    if(running){ alert('Timer already running. Reset to start new shift.'); return; }
+
+    const val = entryInput.value;
+    if(!val){ errorMsg.style.display = 'block'; return; }
+    errorMsg.style.display = 'none';
+
+    // parse
+    const [hh, mm] = val.split(':').map(v => parseInt(v,10));
+    if(restrictSwitch.classList.contains('on')){
+      // enforce 9:30 - 10:30
+      if( !( (hh === 9 && mm >= 30) || (hh === 10 && mm <= 30) ) ){
+        errorMsg.textContent = 'Entry must be between 9:30 — 10:30 (Restriction ON).';
+        errorMsg.style.display = 'block';
+        return;
+      }
+    }
+
+    // compute entryDate (today)
+    const now = new Date();
+    entryDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+    exitDate = new Date(entryDate.getTime() + SHIFT_MS);
+
+    // show exit card
+    exitCard.textContent = 'Exit: ' + exitDate.toLocaleTimeString('en-IN', { hour:'numeric', minute:'2-digit', second:'2-digit', hour12:true });
+    exitCard.classList.add('show');
+
+    // lock UI
+    entryInput.disabled = true;
+    restrictSwitch.classList.add('disabled');
+    startBtn.disabled = true;
+    running = true;
+    playedEndSound = false;
+    shiftOver.style.display = 'none';
+
+    // start sound + vibration
+    playAudio(sndStart);
+    if(navigator.vibrate) navigator.vibrate([180,80,160]);
+
+    // RAF update
+    function tick(){
+      const now2 = new Date();
+      const remaining = exitDate - now2;
+      if(remaining <= 0){
+        timerCenter.textContent = 'Shift Over!';
+        progressRing.style.strokeDashoffset = 0;
+        progressRing.style.stroke = colorFor(1);
+        if(!playedEndSound){
+          playAudio(sndEnd);
+          if(navigator.vibrate) navigator.vibrate([500,200,500]);
+          playedEndSound = true;
+        }
+        shiftOver.style.display = 'block';
+        running = false;
+        cancelAnimationFrame(raf);
+        return;
+      }
+
+      // show remaining
+      timerCenter.textContent = fmtRemaining(remaining);
+
+      // progress compute
+      const elapsed = Math.max(0, now2 - entryDate);
+      const p = Math.max(0, Math.min(1, elapsed / SHIFT_MS));
+      const offset = CIRC * (1 - p);
+      progressRing.style.strokeDashoffset = offset;
+      progressRing.style.stroke = colorFor(p);
+
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  // Reset
+  function resetShift(){
+    if(raf) cancelAnimationFrame(raf);
+    running = false;
+    entryInput.disabled = false;
+    restrictSwitch.classList.remove('disabled');
+    startBtn.disabled = false;
+    entryInput.value = '';
+    errorMsg.style.display = 'none';
+    timerCenter.textContent = '00:00:00:00';
+    progressRing.style.strokeDashoffset = CIRC;
+    progressRing.style.stroke = 'url(#grad)';
+    exitCard.classList.remove('show');
+    exitCard.textContent = 'Exit: --:--';
+    shiftOver.style.display = 'none';
+  }
+
+  // wire
+  startBtn.addEventListener('click', startShift);
+  resetBtn.addEventListener('click', resetShift);
+
+  entryInput.addEventListener('input', ()=> {
+    errorMsg.style.display = entryInput.value ? 'none' : 'none';
+  });
+
+  // keyboard accessibility for restrict
+  restrictSwitch.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); restrictSwitch.click(); }
+  });
+
+  // dark toggle from stored preference
+  darkToggle.addEventListener('click', ()=> {
+    setTimeout(()=>{ // small delay ensures smooth repaint
+      const isDark = document.body.classList.toggle('dark');
+      document.body.classList.toggle('light', !isDark);
+      darkToggle.textContent = isDark ? '☀️' : '🌙';
+      try { localStorage.setItem('wt-dark', isDark ? '1':'0'); } catch(e){}
+    }, 10);
+  });
+  if(localStorage.getItem('wt-dark') === '1'){ document.body.classList.add('dark'); document.body.classList.remove('light'); darkToggle.textContent = '☀️'; }
+  else { document.body.classList.add('dark'); /* default dark for now */ darkToggle.textContent = '☀️'; }
+
+  // ensure initial state
+  updateIST();
+  progressRing.style.strokeDashoffset = CIRC;
+
+})();
+</script>
+</body>
+</html>
